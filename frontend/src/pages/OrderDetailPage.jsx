@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, MapPin, CreditCard, Box, Calendar } from 'lucide-react';
-import { getOrder } from '../api/orders';
+import { ArrowLeft, MapPin, CreditCard, Box, Calendar, Trash2 } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { getOrder, cancelOrderItem } from '../api/orders';
 import { getStatusBadge } from './OrdersPage';
 import Spinner from '../components/Spinner';
 
@@ -11,12 +12,28 @@ export default function OrderDetailPage() {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const fetchOrder = useCallback(() => {
+    setLoading(true);
     getOrder(id)
       .then(res => setOrder(res.data.data))
       .catch(() => navigate('/orders'))
       .finally(() => setLoading(false));
   }, [id, navigate]);
+
+  useEffect(() => {
+    fetchOrder();
+  }, [fetchOrder]);
+
+  const handleCancelItem = async (itemId) => {
+    if (!window.confirm('Remove this product from the order?')) return;
+    try {
+      await cancelOrderItem(id, itemId);
+      toast.success('Product removed from order');
+      fetchOrder();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to remove product');
+    }
+  };
 
   if (loading) return <Spinner />;
   if (!order) return null;
@@ -54,6 +71,7 @@ export default function OrderDetailPage() {
                     <th>Price</th>
                     <th>Qty</th>
                     <th style={{ textAlign: 'right' }}>Total</th>
+                    {order.status === 'PENDING' && <th style={{ textAlign: 'center' }}>Remove</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -66,6 +84,19 @@ export default function OrderDetailPage() {
                       <td>₹{Number(item.unitPrice).toLocaleString('en-IN')}</td>
                       <td>{item.quantity}</td>
                       <td style={{ textAlign: 'right', fontWeight: 600 }}>₹{Number(item.subtotal).toLocaleString('en-IN')}</td>
+                      {order.status === 'PENDING' && (
+                        <td style={{ textAlign: 'center' }}>
+                          <button
+                            onClick={() => handleCancelItem(item.id)}
+                            title="Remove this product from the order"
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--error)', padding: '4px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', transition: 'background 0.15s' }}
+                            onMouseOver={e => e.currentTarget.style.background = 'rgba(239,68,68,0.1)'}
+                            onMouseOut={e => e.currentTarget.style.background = 'none'}
+                          >
+                            <Trash2 size={15} /> Remove
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

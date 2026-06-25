@@ -25,7 +25,7 @@ export default function LoginPage() {
       loginUser(token, user);
       await loadCart();
       toast.success(`Welcome back, ${user.firstName}!`);
-      navigate('/');
+      navigate('/products');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Invalid email or password');
     } finally {
@@ -63,6 +63,13 @@ export default function LoginPage() {
                 style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', color: 'var(--text-muted)' }}>
                 {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
+            </div>
+            <div style={{ textAlign: 'right', marginTop: '8px' }}>
+              <Link to="/forgot-password" style={{ fontSize: '13px', color: 'var(--primary-light)', textDecoration: 'none', opacity: 0.85 }}
+                onMouseOver={e => e.currentTarget.style.opacity = 1}
+                onMouseOut={e => e.currentTarget.style.opacity = 0.85}>
+                Forgot password?
+              </Link>
             </div>
           </div>
 

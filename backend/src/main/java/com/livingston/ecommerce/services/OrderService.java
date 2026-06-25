@@ -3,6 +3,7 @@ package com.livingston.ecommerce.services;
 import com.livingston.ecommerce.dtos.OrderDTO;
 import com.livingston.ecommerce.entities.*;
 import com.livingston.ecommerce.repositories.CartRepository;
+import com.livingston.ecommerce.repositories.OrderItemRepository;
 import com.livingston.ecommerce.repositories.OrderRepository;
 import com.livingston.ecommerce.repositories.ProductRepository;
 import com.livingston.ecommerce.repositories.UserRepository;
@@ -22,6 +23,7 @@ import java.util.stream.Collectors;
 public class OrderService {
 
     @Autowired private OrderRepository orderRepository;
+    @Autowired private OrderItemRepository orderItemRepository;
     @Autowired private CartRepository cartRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private ProductRepository productRepository;
@@ -109,6 +111,70 @@ public class OrderService {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found: " + orderId));
         order.setStatus(request.getStatus());
+        return new OrderDTO.OrderResponse(orderRepository.save(order));
+    }
+
+    @Transactional
+    public OrderDTO.OrderResponse cancelOrder(String username, Long orderId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found: " + orderId));
+        
+        if (!order.getUser().getEmail().equals(username)) {
+            throw new RuntimeException("You are not authorized to cancel this order.");
+        }
+        
+        if (!"PENDING".equalsIgnoreCase(order.getStatus())) {
+            throw new RuntimeException("Only PENDING orders can be cancelled.");
+        }
+        
+        // Restore stock
+        for (OrderItem item : order.getItems()) {
+            Product product = item.getProduct();
+            product.setStockQuantity(product.getStockQuantity() + item.getQuantity());
+            productRepository.save(product);
+        }
+        
+        order.setStatus("CANCELLED");
+        return new OrderDTO.OrderResponse(orderRepository.save(order));
+    }
+
+    @Transactional
+    public OrderDTO.OrderResponse cancelOrderItem(String username, Long orderId, Long itemId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found: " + orderId));
+
+        if (!order.getUser().getEmail().equals(username)) {
+            throw new RuntimeException("You are not authorized to modify this order.");
+        }
+
+        if (!"PENDING".equalsIgnoreCase(order.getStatus())) {
+            throw new RuntimeException("Items can only be removed from PENDING orders.");
+        }
+
+        OrderItem item = order.getItems().stream()
+                .filter(i -> i.getId().equals(itemId))
+                .findFirst()
+                .orElseThrow(() -> new RuntimeException("Item not found in this order."));
+
+        // Restore stock for this item
+        Product product = item.getProduct();
+        product.setStockQuantity(product.getStockQuantity() + item.getQuantity());
+        productRepository.save(product);
+
+        // Remove item and recalculate total
+        order.getItems().remove(item);
+        orderItemRepository.delete(item);
+
+        // If no items left, cancel the entire order
+        if (order.getItems().isEmpty()) {
+            order.setStatus("CANCELLED");
+        } else {
+            BigDecimal newTotal = order.getItems().stream()
+                    .map(i -> i.getUnitPrice().multiply(BigDecimal.valueOf(i.getQuantity())))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            order.setTotalAmount(newTotal);
+        }
+
         return new OrderDTO.OrderResponse(orderRepository.save(order));
     }
 }

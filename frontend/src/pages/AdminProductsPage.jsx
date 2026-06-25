@@ -133,7 +133,7 @@ export default function AdminProductsPage() {
             <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '16px' }}>
               <div className="form-group">
                 <label className="form-label">Name</label>
-                <input className="form-input" value={form.name} onChange={e => setForm({...form, name: e.target.value})} required />
+                <input  id="name" name="name" className="form-input" value={form.name} onChange={e => setForm({...form, name: e.target.value})} required />
               </div>
               
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>

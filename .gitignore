@@ -1,0 +1,23 @@
+# Environment files - NEVER commit these
+.env
+.env.local
+.env.*.local
+
+# Backend build output
+backend/target/
+
+# Frontend build output
+frontend/dist/
+frontend/node_modules/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Log files
+*.log

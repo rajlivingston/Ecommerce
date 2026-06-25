@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Package, ArrowRight, Clock, CheckCircle, Truck, XCircle } from 'lucide-react';
-import { getMyOrders } from '../api/orders';
+import { Package, ArrowRight, Clock, CheckCircle, Truck, XCircle, Ban } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { getMyOrders, cancelOrder } from '../api/orders';
 import Spinner from '../components/Spinner';
 
 const getStatusBadge = (status) => {
@@ -20,12 +21,28 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const fetchOrders = () => {
+    setLoading(true);
     getMyOrders()
       .then(res => setOrders(res.data.data))
       .catch(console.error)
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchOrders();
   }, []);
+
+  const handleCancelOrder = async (orderId) => {
+    if (!window.confirm('Are you sure you want to cancel this order?')) return;
+    try {
+      await cancelOrder(orderId);
+      toast.success('Order cancelled successfully');
+      fetchOrders();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to cancel order');
+    }
+  };
 
   if (loading) return <Spinner />;
 
@@ -79,9 +96,16 @@ export default function OrdersPage() {
                   <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginRight: '8px' }}>Total Amount:</span>
                   <span className="order-total gradient-text">₹{Number(order.totalAmount).toLocaleString('en-IN')}</span>
                 </div>
-                <Link to={`/orders/${order.id}`} className="btn btn-ghost btn-sm">
-                  View Details <ArrowRight size={14} />
-                </Link>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  {order.status === 'PENDING' && (
+                    <button onClick={() => handleCancelOrder(order.id)} className="btn btn-ghost btn-sm" style={{ color: 'var(--error)', borderColor: 'var(--error)' }}>
+                      <Ban size={14} /> Cancel
+                    </button>
+                  )}
+                  <Link to={`/orders/${order.id}`} className="btn btn-ghost btn-sm">
+                    View Details <ArrowRight size={14} />
+                  </Link>
+                </div>
               </div>
             </div>
           ))}

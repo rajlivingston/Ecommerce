@@ -72,4 +72,28 @@ public class OrderController {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         }
     }
+
+    @PutMapping("/{id}/cancel")
+    public ResponseEntity<ApiResponse<OrderDTO.OrderResponse>> cancelOrder(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(ApiResponse.success("Order cancelled successfully", orderService.cancelOrder(userDetails.getUsername(), id)));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/{orderId}/items/{itemId}")
+    public ResponseEntity<ApiResponse<OrderDTO.OrderResponse>> cancelOrderItem(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable Long orderId,
+            @PathVariable Long itemId) {
+        try {
+            return ResponseEntity.ok(ApiResponse.success("Item removed from order successfully",
+                    orderService.cancelOrderItem(userDetails.getUsername(), orderId, itemId)));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
 }

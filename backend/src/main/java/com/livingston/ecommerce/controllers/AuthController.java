@@ -2,6 +2,7 @@ package com.livingston.ecommerce.controllers;
 
 import com.livingston.ecommerce.dtos.ApiResponse;
 import com.livingston.ecommerce.dtos.AuthDTO;
+import com.livingston.ecommerce.services.PasswordResetService;
 import com.livingston.ecommerce.services.UserService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,9 @@ public class AuthController {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private PasswordResetService passwordResetService;
 
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<AuthDTO.AuthResponse>> register(
@@ -57,6 +61,42 @@ public class AuthController {
         try {
             AuthDTO.UserResponse response = userService.updateProfile(userDetails.getUsername(), request);
             return ResponseEntity.ok(ApiResponse.success("Profile updated successfully", response));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    // ─── Forgot Password Endpoints ───────────────────────────────────────────────
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponse<Void>> forgotPassword(
+            @Valid @RequestBody AuthDTO.ForgotPasswordRequest request) {
+        try {
+            passwordResetService.sendOtp(request.getEmail());
+            // Always return success to avoid email enumeration
+            return ResponseEntity.ok(ApiResponse.success("If that email exists, an OTP has been sent.", null));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    @PostMapping("/verify-otp")
+    public ResponseEntity<ApiResponse<Void>> verifyOtp(
+            @Valid @RequestBody AuthDTO.VerifyOtpRequest request) {
+        try {
+            passwordResetService.verifyOtp(request.getEmail(), request.getOtp());
+            return ResponseEntity.ok(ApiResponse.success("OTP verified successfully.", null));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(
+            @Valid @RequestBody AuthDTO.ResetPasswordRequest request) {
+        try {
+            passwordResetService.resetPassword(request.getEmail(), request.getOtp(), request.getNewPassword());
+            return ResponseEntity.ok(ApiResponse.success("Password reset successfully. Please log in.", null));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         }
